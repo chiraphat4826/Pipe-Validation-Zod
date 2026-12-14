@@ -1,55 +1,84 @@
 @host = http://localhost:3000/v1
 
-### 1. อ่านรายการอาหารทั้งหมดแบบแบ่งหน้า (คาดหวังรหัส 200)
-GET {{host}}/menus?page=1&limit=5
+### 1. GET ดึงรายการอาหารแบบกรองราคาและแบ่งหน้า (200)
+GET {{host}}/menus?maxPrice=100&page=1&limit=5
 
-### 2. กรองรายการอาหารด้วย shop และ maxPrice พร้อมกัน (คาดหวังรหัส 200)
-GET {{host}}/menus?shop=ป้าหน่อย&maxPrice=50
+### 2. GET ค้นหาเมนูอาหาร (200)
+GET {{host}}/menus/search?q=กะเพรา
 
-### 3. ค้นหารายการอาหารจากชื่ออาหารและชื่อร้าน ไม่แยกตัวพิมพ์ใหญ่เล็ก (คาดหวังรหัส 200)
-GET {{host}}/menus/search?q=ต้มยำ
-
-### 4. อ่านรายการอาหารรายตัวตามรหัส (คาดหวังรหัส 200)
+### 3. GET ดูข้อมูลเมนูรายรายการ (200)
 GET {{host}}/menus/1
 
-### 5. สร้างรายการอาหารใหม่ (คาดหวังรหัส 201)
+### 4. POST เพิ่มเมนูสำเร็จ และตัด id ส่วนเกินทิ้ง (201)
 POST {{host}}/menus
 Content-Type: application/json
 
 {
-  "name": "ข้าวหมูแดงหมูกรอบ",
-  "shop": "ร้านป้าหน่อย",
-  "category": "rice",
-  "price": 55,
-  "spicyLevel": 1
+  "id": 999,
+  "name": "ข้าวกะเพราหมูกรอบ",
+  "shop": "ครัวแม่โจ้",
+  "category": "main",
+  "price": 65,
+  "spicyLevel": 3
 }
 
-### 6. แก้ไขข้อมูลบางส่วนของรายการอาหาร (คาดหวังรหัส 200)
+### 5. PATCH แก้ไขเมนูสำเร็จ (200)
 PATCH {{host}}/menus/1
 Content-Type: application/json
 
 {
-  "price": 55,
-  "spicyLevel": 4
+  "price": 70
 }
 
-### 7. ลบรายการอาหารตามรหัส (คาดหวังรหัส 204 และไม่มี Body)
-DELETE {{host}}/menus/11
+### 6. DELETE ลบเมนู (204)
+DELETE {{host}}/menus/1
 
-### 8. [ข้อมูลผิด 1] maxPrice ติดลบ (คาดหวังรหัส 400)
+### --- ทดสอบข้อมูลผิดพลาด ---
+
+### Error 1: Query maxPrice ติดลบ (400)
 GET {{host}}/menus?maxPrice=-10
 
-### 9. [ข้อมูลผิด 2] สร้างรายการใหม่ที่ spicyLevel เกิน 5 (คาดหวังรหัส 400)
+### Error 2: Query category นอกรายการ (400)
+GET {{host}}/menus?category=fastfood
+
+### Error 3: กฎข้ามฟิลด์ category เป็น 'drink' แต่ spicyLevel > 0 (400)
 POST {{host}}/menus
 Content-Type: application/json
 
 {
-  "name": "พริกเผ็ดมาก",
-  "shop": "ร้านลุงชัย",
-  "category": "noodle",
-  "price": 45,
-  "spicyLevel": 9
+  "name": "ชาไทยเย็น",
+  "shop": "ร้านน้ำปั่น",
+  "category": "drink",
+  "price": 35,
+  "spicyLevel": 2
 }
 
-### 10. [ไม่พบข้อมูล] ระบุ id ที่ไม่มีอยู่จริง (คาดหวังรหัส 404)
-GET {{host}}/menus/99
+### Error 4: price ต่ำกว่า 10 และ spicyLevel เกิน 5 (400)
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "ส้มตำปูปลาร้า",
+  "shop": "แซ่บอีสาน",
+  "category": "main",
+  "price": 5,
+  "spicyLevel": 10
+}
+
+### Error 5: PATCH ด้วย Body ว่าง {} (400)
+PATCH {{host}}/menus/2
+Content-Type: application/json
+
+{}
+
+### Error 6: PATCH แอบส่ง id เข้ามา (400)
+PATCH {{host}}/menus/2
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### Error 7: id ไม่ใช่ตัวเลข (400 จาก ParseIntPipe)
+GET {{host}}/menus/abc
+```[cite: 13]

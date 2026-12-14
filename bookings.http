@@ -1,55 +1,83 @@
 @host = http://localhost:3000/v1
 
-### 1. อ่านรายการจองห้องประชุมทั้งหมดแบบแบ่งหน้า (คาดหวังรหัส 200)
-GET {{host}}/bookings?page=1&limit=5
+### 1. GET ดึงรายการจองแบบกรองห้องและวันที่ (200)
+GET {{host}}/bookings?room=R301&date=2026-12-15&page=1&limit=5
 
-### 2. กรองการจองด้วย room และ date พร้อมกัน (คาดหวังรหัส 200)
-GET {{host}}/bookings?room=R301&date=2026-12-10
+### 2. GET ค้นหารายการจอง (200)
+GET {{host}}/bookings/search?q=Chiraphat
 
-### 3. ค้นหาการจองจากชื่อผู้จอง ไม่แยกตัวพิมพ์ใหญ่เล็ก (คาดหวังรหัส 200)
-GET {{host}}/bookings/search?q=สมชาย
-
-### 4. อ่านรายการจองรายตัวตามรหัส (คาดหวังรหัส 200)
+### 3. GET ดูรายละเอียดรายรายการ (200)
 GET {{host}}/bookings/1
 
-### 5. สร้างรายการจองใหม่ (คาดหวังรหัส 201)
+### 4. POST จองห้องประชุมสำเร็จ และตัด id ส่วนเกินทิ้ง (201)
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "id": 999,
+  "room": "R301",
+  "bookedBy": "Chiraphat Jaipromma",
+  "date": "2026-12-15",
+  "startHour": 14,
+  "hours": 3
+}
+
+### 5. PATCH แก้ไขรายการจองสำเร็จ (200)
+PATCH {{host}}/bookings/1
+Content-Type: application/json
+
+{
+  "hours": 2
+}
+
+### 6. DELETE ลบรายการจอง (204)
+DELETE {{host}}/bookings/1
+
+### --- ทดสอบข้อมูลผิดพลาด ---
+
+### Error 1: Query date ไม่มีอยู่จริงในปฏิทิน (400)
+GET {{host}}/bookings?date=2026-02-31
+
+### Error 2: Query room นอกรายการที่กำหนด (400)
+GET {{host}}/bookings?room=R999
+
+### Error 3: กฎข้ามฟิลด์ startHour + hours เกิน 20 นาฬิกา (18 + 3 = 21) (400)
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R302",
+  "bookedBy": "สมชาย ใจดี",
+  "date": "2026-12-20",
+  "startHour": 18,
+  "hours": 3
+}
+
+### Error 4: วันที่ไม่มีในปฏิทิน (2026-02-31) (400)
 POST {{host}}/bookings
 Content-Type: application/json
 
 {
   "room": "R401",
-  "bookedBy": "กิตติศักดิ์ ใจกล้า",
-  "date": "2026-12-15",
-  "startHour": 10,
+  "bookedBy": "สมหญิง",
+  "date": "2026-02-31",
+  "startHour": 9,
   "hours": 2
 }
 
-### 6. แก้ไขข้อมูลบางส่วนของการจอง (คาดหวังรหัส 200)
-PATCH {{host}}/bookings/1
+### Error 5: PATCH ด้วย Body ว่าง {} (400)
+PATCH {{host}}/bookings/2
+Content-Type: application/json
+
+{}
+
+### Error 6: PATCH แอบส่ง id เข้ามา (400)
+PATCH {{host}}/bookings/2
 Content-Type: application/json
 
 {
-  "startHour": 11,
-  "hours": 3
+  "id": 1
 }
 
-### 7. ลบรายการจองตามรหัส (คาดหวังรหัส 204 และไม่มี Body)
-DELETE {{host}}/bookings/11
-
-### 8. [ข้อมูลผิด 1] date ไม่ตรงรูปแบบ YYYY-MM-DD (คาดหวังรหัส 400)
-GET {{host}}/bookings?date=10-12-2026
-
-### 9. [ข้อมูลผิด 2] สร้างรายการจองที่ startHour อยู่นอกช่วง 8-18 (คาดหวังรหัส 400)
-POST {{host}}/bookings
-Content-Type: application/json
-
-{
-  "room": "R301",
-  "bookedBy": "ทดสอบ ชั่วโมง",
-  "date": "2026-12-15",
-  "startHour": 20,
-  "hours": 1
-}
-
-### 10. [ไม่พบข้อมูล] ระบุ id ที่ไม่มีอยู่จริง (คาดหวังรหัส 404)
-GET {{host}}/bookings/99
+### Error 7: id ไม่ใช่ตัวเลข (400 จาก ParseIntPipe)
+GET {{host}}/bookings/abc

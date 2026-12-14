@@ -1,69 +1,108 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
 import {
-  Equipment,
-  EquipmentStatus,
-  EquipmentType,
-  equipments,
-} from './equipments.data.js';
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  CreateEquipmentDto,
+  UpdateEquipmentDto,
+} from './schemas/equipment.schema.js';
+
+export interface Equipment extends CreateEquipmentDto {
+  id: number;
+}
 
 @Injectable()
 export class EquipmentsService {
-  private items: Equipment[] = [...equipments];
-  private nextId = 11;
+  private equipments: Equipment[] = [
+    {
+      id: 1,
+      name: 'กล้อง Canon EOS R6',
+      category: 'camera',
+      status: 'available',
+      pricePerDay: 900,
+      year: 2565,
+    },
+    {
+      id: 2,
+      name: 'ไมโครโฟน Rode NT1',
+      category: 'audio',
+      status: 'repair',
+      pricePerDay: 0,
+      year: 2563,
+    },
+  ];
+  private nextId = 3;
 
-  findAll(
-    type: EquipmentType | undefined,
-    status: EquipmentStatus | undefined,
-    page: number,
-    limit: number,
-  ) {
-    let filtered = this.items;
-    if (type) {
-      filtered = filtered.filter((item) => item.type === type);
-    }
-    if (status) {
-      filtered = filtered.filter((item) => item.status === status);
-    }
+  findAll(category: string | undefined, page: number, limit: number) {
+    const filtered = category
+      ? this.equipments.filter((item) => item.category === category)
+      : this.equipments;
 
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limit) || 1;
     const start = (page - 1) * limit;
+    const data = filtered.slice(start, start + limit);
+
     return {
-      data: filtered.slice(start, start + limit),
-      meta: {
-        page,
-        limit,
-        total: filtered.length,
-        totalPages: Math.ceil(filtered.length / limit),
-      },
+      data,
+      meta: { page, limit, total, totalPages },
     };
   }
 
-  search(keyword: string) {
-    const k = keyword.trim().toLowerCase();
-    return this.items.filter((item) => item.name.toLowerCase().includes(k));
+  search(q: string) {
+    const keyword = q.toLowerCase();
+    return this.equipments.filter(
+      (item) =>
+        item.name.toLowerCase().includes(keyword) ||
+        item.category.toLowerCase().includes(keyword),
+    );
   }
 
   findOne(id: number): Equipment {
-    const equipment = this.items.find((item) => item.id === id);
-    if (!equipment) {
+    const item = this.equipments.find((eq) => eq.id === id);
+    if (!item) {
       throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
     }
-    return equipment;
+    return item;
   }
 
-  create(input: Omit<Equipment, 'id'>): Equipment {
-    const created: Equipment = { id: this.nextId++, ...input };
-    this.items.push(created);
-    return created;
+  create(dto: CreateEquipmentDto): Equipment {
+    const newItem: Equipment = {
+      id: this.nextId++,
+      ...dto,
+    };
+    this.equipments.push(newItem);
+    return newItem;
   }
 
-  update(id: number, changes: Partial<Omit<Equipment, 'id'>>): Equipment {
-    const equipment = this.findOne(id);
-    Object.assign(equipment, changes);
-    return equipment;
+  update(id: number, dto: UpdateEquipmentDto): Equipment {
+    const existing = this.findOne(id);
+    const updated: Equipment = { ...existing, ...dto };
+
+    if (updated.status === 'repair' && updated.pricePerDay !== 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
+        errors: [
+          {
+            field: 'pricePerDay',
+            message: "หากสถานะเป็น 'repair' ราคาเช่าต่อวัน (pricePerDay) ต้องเป็น 0 เท่านั้น",
+          },
+        ],
+      });
+    }
+
+    const index = this.equipments.findIndex((eq) => eq.id === id);
+    this.equipments[index] = updated;
+    return updated;
   }
 
   remove(id: number): void {
-    const equipment = this.findOne(id);
-    this.items.splice(this.items.indexOf(equipment), 1);
+    const index = this.equipments.findIndex((eq) => eq.id === id);
+    if (index === -1) {
+      throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
+    }
+    this.equipments.splice(index, 1);
   }
 }

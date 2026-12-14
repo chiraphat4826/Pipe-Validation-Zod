@@ -1,18 +1,47 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Booking, BookingRoom, bookings } from './bookings.data.js';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  CreateBookingDto,
+  UpdateBookingDto,
+} from './schemas/booking.schema.js';
+
+export interface Booking extends CreateBookingDto {
+  id: number;
+}
 
 @Injectable()
 export class BookingsService {
-  private items: Booking[] = [...bookings];
-  private nextId = 11;
+  private bookings: Booking[] = [
+    {
+      id: 1,
+      room: 'R301',
+      bookedBy: 'Chiraphat Jaipromma',
+      date: '2026-12-15',
+      startHour: 10,
+      hours: 2,
+    },
+    {
+      id: 2,
+      room: 'R401',
+      bookedBy: 'สมชาย ใจดี',
+      date: '2026-12-16',
+      startHour: 13,
+      hours: 3,
+    },
+  ];
+  private nextId = 3;
 
   findAll(
-    room: BookingRoom | undefined,
+    room: string | undefined,
     date: string | undefined,
     page: number,
     limit: number,
   ) {
-    let filtered = this.items;
+    let filtered = this.bookings;
+
     if (room) {
       filtered = filtered.filter((item) => item.room === room);
     }
@@ -20,47 +49,70 @@ export class BookingsService {
       filtered = filtered.filter((item) => item.date === date);
     }
 
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limit) || 1;
     const start = (page - 1) * limit;
+    const data = filtered.slice(start, start + limit);
+
     return {
-      data: filtered.slice(start, start + limit),
-      meta: {
-        page,
-        limit,
-        total: filtered.length,
-        totalPages: Math.ceil(filtered.length / limit),
-      },
+      data,
+      meta: { page, limit, total, totalPages },
     };
   }
 
-  search(keyword: string) {
-    const k = keyword.trim().toLowerCase();
-    return this.items.filter((item) =>
-      item.bookedBy.toLowerCase().includes(k),
+  search(q: string) {
+    const keyword = q.toLowerCase();
+    return this.bookings.filter(
+      (item) =>
+        item.bookedBy.toLowerCase().includes(keyword) ||
+        item.room.toLowerCase().includes(keyword),
     );
   }
 
   findOne(id: number): Booking {
-    const booking = this.items.find((item) => item.id === id);
-    if (!booking) {
-      throw new NotFoundException(`ไม่พบรายการจองห้องประชุมรหัส ${id}`);
+    const item = this.bookings.find((b) => b.id === id);
+    if (!item) {
+      throw new NotFoundException(`ไม่พบรายการจองรหัส ${id}`);
     }
-    return booking;
+    return item;
   }
 
-  create(input: Omit<Booking, 'id'>): Booking {
-    const created: Booking = { id: this.nextId++, ...input };
-    this.items.push(created);
-    return created;
+  create(dto: CreateBookingDto): Booking {
+    const newItem: Booking = {
+      id: this.nextId++,
+      ...dto,
+    };
+    this.bookings.push(newItem);
+    return newItem;
   }
 
-  update(id: number, changes: Partial<Omit<Booking, 'id'>>): Booking {
-    const booking = this.findOne(id);
-    Object.assign(booking, changes);
-    return booking;
+  update(id: number, dto: UpdateBookingDto): Booking {
+    const existing = this.findOne(id);
+    const updated: Booking = { ...existing, ...dto };
+
+    if (updated.startHour + updated.hours > 20) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
+        errors: [
+          {
+            field: 'hours',
+            message: 'เวลาสิ้นสุดการจอง (startHour + hours) ต้องไม่เกิน 20 นาฬิกา',
+          },
+        ],
+      });
+    }
+
+    const index = this.bookings.findIndex((b) => b.id === id);
+    this.bookings[index] = updated;
+    return updated;
   }
 
   remove(id: number): void {
-    const booking = this.findOne(id);
-    this.items.splice(this.items.indexOf(booking), 1);
+    const index = this.bookings.findIndex((b) => b.id === id);
+    if (index === -1) {
+      throw new NotFoundException(`ไม่พบรายการจองรหัส ${id}`);
+    }
+    this.bookings.splice(index, 1);
   }
 }

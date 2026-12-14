@@ -1,68 +1,119 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Menu, menus } from './menus.data.js';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { CreateMenuDto, UpdateMenuDto } from './schemas/menu.schema.js';
+
+export interface Menu extends CreateMenuDto {
+  id: number;
+}
 
 @Injectable()
 export class MenusService {
-  private items: Menu[] = [...menus];
-  private nextId = 11;
+  private menus: Menu[] = [
+    {
+      id: 1,
+      name: 'ข้าวกะเพราไก่ไข่ดาว',
+      shop: 'ครัวป้าแดง',
+      category: 'main',
+      price: 55,
+      spicyLevel: 3,
+    },
+    {
+      id: 2,
+      name: 'ชาเขียวเย็น',
+      shop: 'ร้านน้ำหน้ามอ',
+      category: 'drink',
+      price: 30,
+      spicyLevel: 0,
+    },
+  ];
+  private nextId = 3;
 
   findAll(
-    shop: string | undefined,
+    category: string | undefined,
     maxPrice: number | undefined,
     page: number,
     limit: number,
   ) {
-    let filtered = this.items;
-    if (shop !== undefined && shop.trim() !== '') {
-      const s = shop.trim().toLowerCase();
-      filtered = filtered.filter((item) => item.shop.toLowerCase().includes(s));
+    let filtered = this.menus;
+
+    if (category) {
+      filtered = filtered.filter((item) => item.category === category);
     }
     if (maxPrice !== undefined) {
       filtered = filtered.filter((item) => item.price <= maxPrice);
     }
 
+    const total = filtered.length;
+    const totalPages = Math.ceil(total / limit) || 1;
     const start = (page - 1) * limit;
+    const data = filtered.slice(start, start + limit);
+
     return {
-      data: filtered.slice(start, start + limit),
-      meta: {
-        page,
-        limit,
-        total: filtered.length,
-        totalPages: Math.ceil(filtered.length / limit),
-      },
+      data,
+      meta: { page, limit, total, totalPages },
     };
   }
 
-  search(keyword: string) {
-    const k = keyword.trim().toLowerCase();
-    return this.items.filter((item) => {
-      const text = `${item.name} ${item.shop}`.toLowerCase();
-      return text.includes(k);
-    });
+  search(q: string) {
+    const keyword = q.toLowerCase();
+    return this.menus.filter(
+      (item) =>
+        item.name.toLowerCase().includes(keyword) ||
+        item.shop.toLowerCase().includes(keyword),
+    );
   }
 
   findOne(id: number): Menu {
-    const menu = this.items.find((item) => item.id === id);
-    if (!menu) {
-      throw new NotFoundException(`ไม่พบรายการอาหารรหัส ${id}`);
+    const item = this.menus.find((m) => m.id === id);
+    if (!item) {
+      throw new NotFoundException(`ไม่พบเมนูรหัส ${id}`);
     }
-    return menu;
+    return item;
   }
 
-  create(input: Omit<Menu, 'id'>): Menu {
-    const created: Menu = { id: this.nextId++, ...input };
-    this.items.push(created);
-    return created;
+  create(dto: CreateMenuDto): Menu {
+    const newItem: Menu = {
+      id: this.nextId++,
+      ...dto,
+    };
+    this.menus.push(newItem);
+    return newItem;
   }
 
-  update(id: number, changes: Partial<Omit<Menu, 'id'>>): Menu {
-    const menu = this.findOne(id);
-    Object.assign(menu, changes);
-    return menu;
+  update(id: number, dto: UpdateMenuDto): Menu {
+    const existing = this.findOne(id);
+    const updated: Menu = { ...existing, ...dto };
+
+    if (
+      (updated.category === 'drink' || updated.category === 'dessert') &&
+      updated.spicyLevel !== 0
+    ) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง',
+        errors: [
+          {
+            field: 'spicyLevel',
+            message:
+              "เมนูประเภท 'drink' หรือ 'dessert' ต้องมีระดับความเผ็ด (spicyLevel) เป็น 0 เท่านั้น",
+          },
+        ],
+      });
+    }
+
+    const index = this.menus.findIndex((m) => m.id === id);
+    this.menus[index] = updated;
+    return updated;
   }
 
   remove(id: number): void {
-    const menu = this.findOne(id);
-    this.items.splice(this.items.indexOf(menu), 1);
+    const index = this.menus.findIndex((m) => m.id === id);
+    if (index === -1) {
+      throw new NotFoundException(`ไม่พบเมนูรหัส ${id}`);
+    }
+    this.menus.splice(index, 1);
   }
 }

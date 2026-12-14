@@ -1,58 +1,83 @@
 @host = http://localhost:3000/v1
 
-### 1. อ่านรายการอุปกรณ์ทั้งหมดแบบแบ่งหน้า (คาดหวังรหัส 200)
+### 1. GET ดึงรายการอุปกรณ์แบบแบ่งหน้า (200)
 GET {{host}}/equipments?page=1&limit=5
 
-### 2. กรองอุปกรณ์ด้วย type และ status พร้อมกัน (คาดหวังรหัส 200)
-GET {{host}}/equipments?type=laptop&status=available
+### 2. GET ค้นหาอุปกรณ์ (200)
+GET {{host}}/equipments/search?q=camera
 
-### 3. ค้นหาอุปกรณ์จากชื่อ ไม่แยกตัวพิมพ์ใหญ่เล็ก (คาดหวังรหัส 200)
-GET {{host}}/equipments/search?q=sensor
-
-### 4. อ่านอุปกรณ์รายชิ้นตามรหัส (คาดหวังรหัส 200)
+### 3. GET ดูรายละเอียดรายชิ้น (200)
 GET {{host}}/equipments/1
 
-### 5. สร้างรายการอุปกรณ์ใหม่ (คาดหวังรหัส 201)
+### 4. POST เพิ่มอุปกรณ์สำเร็จ และตัด id ส่วนเกินทิ้ง (201)
 POST {{host}}/equipments
 Content-Type: application/json
 
 {
-  "name": "Sony FX3 Cinema Camera",
-  "type": "camera",
+  "id": 999,
+  "name": "กล้อง Sony A7IV",
+  "category": "camera",
   "status": "available",
   "pricePerDay": 800,
-  "year": 2567
+  "year": 2566
 }
 
-### 6. แก้ไขข้อมูลบางส่วนของอุปกรณ์ (คาดหวังรหัส 200)
+### 5. PATCH แก้ไขข้อมูลสำเร็จ (200)
 PATCH {{host}}/equipments/1
 Content-Type: application/json
 
 {
-  "status": "borrowed",
-  "pricePerDay": 380
+  "pricePerDay": 950
 }
 
-### 7. ลบอุปกรณ์ตามรหัส (คาดหวังรหัส 204 และไม่มี Body)
-DELETE {{host}}/equipments/11
+### 6. DELETE ลบอุปกรณ์ (204)
+DELETE {{host}}/equipments/1
 
-### 8. [ข้อมูลผิด 1] ส่ง type ไม่อยู่ในรายการที่กำหนด (คาดหวังรหัส 400)
-GET {{host}}/equipments?type=drone
+### --- ทดสอบข้อมูลผิดพลาด ---
 
-### 9. [ข้อมูลผิด 2] สร้างรายการใหม่ที่ year อยู่นอกช่วง 2550-2569 (คาดหวังรหัส 400)
+### Error 1: page ติดลบ (400)
+GET {{host}}/equipments?page=0
+
+### Error 2: limit เกิน 50 (400)
+GET {{host}}/equipments?limit=100
+
+### Error 3: กฎข้ามฟิลด์ status เป็น 'repair' แต่ pricePerDay ไม่เป็น 0 (400)
 POST {{host}}/equipments
 Content-Type: application/json
 
 {
-  "name": "Old Camera",
-  "type": "camera",
+  "name": "โปรเจกเตอร์ Epson",
+  "category": "computer",
+  "status": "repair",
+  "pricePerDay": 300,
+  "year": 2565
+}
+
+### Error 4: year นอกช่วง 2550-2569 และ pricePerDay เกิน 5000 (400)
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "เซิร์ฟเวอร์ Dell",
+  "category": "network",
   "status": "available",
-  "pricePerDay": 100,
+  "pricePerDay": 8000,
   "year": 2540
 }
 
-### 10. [ไม่พบข้อมูล] ระบุ id ที่ไม่มีอยู่จริง (คาดหวังรหัส 404)
-GET {{host}}/equipments/99
-```[cite: 33]
+### Error 5: PATCH ด้วย Body ว่าง {} (400)
+PATCH {{host}}/equipments/2
+Content-Type: application/json
 
----
+{}
+
+### Error 6: PATCH แอบส่ง id เข้ามา (400)
+PATCH {{host}}/equipments/2
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### Error 7: id ไม่ใช่ตัวเลข (400 จาก ParseIntPipe)
+GET {{host}}/equipments/abc

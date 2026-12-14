@@ -1,43 +1,60 @@
 @host = http://localhost:3000/v1
 
-### 1. อ่านรายการหน้าแรก หน้าละ 3 รายการ (คาดหวังรหัส 200)
+### 1. GET /v1/books?page=1&limit=3 (ต้องได้ 200, data 3 รายการ)
 GET {{host}}/books?page=1&limit=3
 
-### 2. กรองตามหมวดหมู่และค้นหาจากคำสำคัญ (คาดหวังรหัส 200)
-GET {{host}}/books/search?q=ฐานข้อมูล
+### 2. GET /v1/books?page=0 (ต้องได้ 400, field: 'page')
+GET {{host}}/books?page=0
 
-### 3. อ่านหนังสือรายตัวตามรหัส (คาดหวังรหัส 200)
-GET {{host}}/books/3
+### 3. GET /v1/books?limit=100 (ต้องได้ 400, field: 'limit')
+GET {{host}}/books?limit=100
 
-### 4. สร้างรายการใหม่ (คาดหวังรหัส 201)
+### 4. GET /v1/books?category=unknown (ต้องได้ 400, field: 'category')
+GET {{host}}/books?category=unknown
+
+### 5. GET /v1/books/search?q= (ต้องได้ 400)
+GET {{host}}/books/search?q=
+
+### 6. POST /v1/books ไม่ส่ง title และ price ติดลบ (ต้องได้ 400, errors 2 รายการ)
 POST {{host}}/books
 Content-Type: application/json
 
 {
-  "title": "วิศวกรรมซอฟต์แวร์",
-  "author": "สิรินทร์ ใจงาม",
+  "author": "ผู้ทดสอบ",
   "category": "programming",
-  "price": 440,
+  "price": -50,
   "year": 2567
 }
 
-### 5. แก้ราคาหนังสือเล่มที่ 3 (คาดหวังรหัส 200)
+### 7. POST /v1/books แอบส่ง id: 1 พร้อมข้อมูลครบ (ต้องได้ 201, id: 1 ถูกตัดทิ้ง ได้ id: 11)
+POST {{host}}/books
+Content-Type: application/json
+
+{
+  "id": 1,
+  "title": "ทดสอบตัด id ส่วนเกิน",
+  "author": "ผู้ทดสอบ",
+  "category": "programming",
+  "price": 350,
+  "year": 2567
+}
+
+### 8. PATCH /v1/books/3 ด้วย Body {} (ต้องได้ 400)
 PATCH {{host}}/books/3
 Content-Type: application/json
 
-{ "price": 350 }
+{}
 
-### 6. ลบหนังสือเล่มที่ 11 และไม่มีส่วนเนื้อหา (คาดหวังรหัส 204)
-DELETE {{host}}/books/11
+### 9. PATCH /v1/books/3 ด้วย { "id": 99 } (ต้องได้ 400, errors 2 รายการ)
+PATCH {{host}}/books/3
+Content-Type: application/json
 
-### 7. กรณีไม่พบรายการ (คาดหวังรหัส 404)
-GET {{host}}/books/99
+{
+  "id": 99
+}
 
-### 8. [ข้อมูลผิด 1] page เป็น 0 ซึ่งต่ำกว่าค่าต่ำสุด (คาดหวังรหัส 400)
-GET {{host}}/books?page=0
-
-### 9. [ข้อมูลผิด 2] limit เกินเพดานสูงสุด 50 (คาดหวังรหัส 400)
-GET {{host}}/books?limit=100
-
-### 10. [ข้อมูลผิด 3] id ในเส้นทางไม่ใช่ตัวเลข (คาดหวังรหัส 400)
+### 10. GET /v1/books/abc (ต้องได้ 400 จาก ParseIntPipe ไม่มีอาเรย์ errors)
 GET {{host}}/books/abc
+
+### 11. GET /v1/books/99 (ต้องได้ 404 จาก Service)
+GET {{host}}/books/99
